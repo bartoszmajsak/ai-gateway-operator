@@ -59,7 +59,7 @@ fetch_component() {
     if [[ "${ODH_PLATFORM_TYPE:-OpenDataHub}" == "OpenDataHub" ]]; then
         echo "Downloading manifests for ODH"
         repo_url="https://github.com/opendatahub-io/${repo_name}"
-        commit_sha="$odh_commit"
+        commit_sha="${odh_commit##*@}"
     else
         echo "Downloading manifests for RHDS"
         repo_url="https://github.com/red-hat-data-services/${repo_name}"
@@ -93,21 +93,32 @@ fetch_component() {
 }
 
 # Component manifest sources. To upgrade a component, change its SHA(s) below
-# and run: make get-manifests. To add a component, add a new entry.
+# and run: make get-manifests. make update-manifest-shas moves every pin to the
+# HEAD of its tracked branch instead. To add a component, add a new entry.
 #
-#   <component_name> = "<repo_name>|<src_path>|<odh_commit>|<rhds_commit>"
+#   <component_name> = "<repo_name>|<src_path>|<odh_branch>@<odh_commit>|<rhds_commit>"
+#
+# <odh_branch> must be the branch the component's ODH image is built from:
+# manifests from a newer branch can pass flags the shipped binary doesn't know.
 #
 # ODH commits:   https://github.com/opendatahub-io/<repo_name>/commits/
 # RHDS commits: https://github.com/red-hat-data-services/<repo_name>/commits/
 
 declare -A COMPONENTS=(
-    [batchgateway]="llm-d-batch-gateway-operator|config|9bf5e647eefdcb2745a1d6ad272bbfee87cff1cc"
-    [maascontroller]="models-as-a-service|deployment/base/maas-controller|9eba6984b7fbf422da5877c3b966f5eeb6b144e8|9eba6984b7fbf422da5877c3b966f5eeb6b144e8"
-    [aigatewaycontroller]="ai-gateway-controller|config/self|46caf7ee42c74e49ddbb2f1037895c0a89251a39|46caf7ee42c74e49ddbb2f1037895c0a89251a39"
-    [aigrid]="praxis-ai-grid-operator|deploy|dbd7f199dedb3f931b8ce5750022f6ff577c094c|dbd7f199dedb3f931b8ce5750022f6ff577c094c"
+    [batchgateway]="llm-d-batch-gateway-operator|config|main@9bf5e647eefdcb2745a1d6ad272bbfee87cff1cc"
+    [maascontroller]="models-as-a-service|deployment/base/maas-controller|stable@9eba6984b7fbf422da5877c3b966f5eeb6b144e8|9eba6984b7fbf422da5877c3b966f5eeb6b144e8"
+    [aigatewaycontroller]="ai-gateway-controller|config/self|stable@46caf7ee42c74e49ddbb2f1037895c0a89251a39|46caf7ee42c74e49ddbb2f1037895c0a89251a39"
+    [aigrid]="praxis-ai-grid-operator|deploy|main@dbd7f199dedb3f931b8ce5750022f6ff577c094c|dbd7f199dedb3f931b8ce5750022f6ff577c094c"
 )
 
-for component_name in "${!COMPONENTS[@]}"; do
-    IFS='|' read -r repo_name src_path odh_commit rhds_commit <<< "${COMPONENTS[$component_name]}"
-    fetch_component "$component_name" "$repo_name" "$src_path" "$odh_commit" "$rhds_commit"
-done
+main() {
+    for component_name in "${!COMPONENTS[@]}"; do
+        IFS='|' read -r repo_name src_path odh_commit rhds_commit <<< "${COMPONENTS[$component_name]}"
+        fetch_component "$component_name" "$repo_name" "$src_path" "$odh_commit" "$rhds_commit"
+    done
+}
+
+# update-manifest-shas.sh sources this file for COMPONENTS only.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main
+fi

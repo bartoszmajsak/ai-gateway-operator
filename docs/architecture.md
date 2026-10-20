@@ -76,6 +76,7 @@ Each sub-component operator (e.g. batch-gateway-operator) lives in its own midst
 - The fetched files must be committed to git so that PR review can catch manifest changes and container builds remain reproducible without network access.
 - At build time, `Dockerfile` copies these manifests into the container image at `/manifests/`; the manager reads them from this path at runtime (see `config/manager/manager.yaml`).
 - To upgrade a sub-component, update the SHA in `get-manifests.sh`, re-run `make get-manifests`, and commit the result.
+- The `update-manifest-shas.yml` workflow does this daily for every sub-component, moving each pin to the HEAD of the branch named in its ODH pin (`<branch>@<sha>`, via `make update-manifest-shas`). That branch must be the one the sub-component's ODH image is built from (`stable` for ai-gateway-controller and MaaS, `main` for batch-gateway and the grid operator): images arrive through `RELATED_IMAGE` digests on their own, so pins left behind run new code against stale RBAC, and pins from a newer branch pass flags the shipped binary doesn't know.
 - A flat source with plain YAML and no `kustomization.yaml` (e.g. `aigrid`) gets one generated listing its files.
 
 ### 2.3 ai-gateway-operator generates its own deploy manifests

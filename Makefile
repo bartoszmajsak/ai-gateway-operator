@@ -66,6 +66,11 @@ lint-fix: ## Run golangci-lint linter and perform fixes.
 get-manifests: ## Download component manifests.
 	./hack/scripts/get-manifests.sh
 
+.PHONY: update-manifest-shas
+update-manifest-shas: ## Move component manifest pins to the HEAD of their tracked branch and download them.
+	./hack/scripts/update-manifest-shas.sh
+	./hack/scripts/get-manifests.sh
+
 .PHONY: deps
 deps: ## Tidy and verify Go module dependencies.
 	go mod tidy

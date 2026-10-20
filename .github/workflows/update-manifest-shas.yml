@@ -1,0 +1,88 @@
+# Update Manifest SHAs Workflow
+#
+# Moves every vendored sub-component manifest pin in hack/scripts/get-manifests.sh
+# to the HEAD of the branch the component's ODH image is built from, and opens a
+# PR with the result. Images move on their own: manifests left behind run new
+# code against stale RBAC, and manifests from a newer branch pass flags the
+# shipped binary doesn't know.
+#
+# The PR branch is rebuilt on every run; commits pushed to it are lost.
+
+name: Update Manifest SHAs
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # Daily at 06:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# A manual run overlapping the scheduled one would race on the PR branch.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update-manifest-shas:
+    name: Update manifest SHAs
+    # Promotion carries this file to stable, rhoai and the RHDS fork; only ODH main bumps pins.
+    if: github.repository == 'opendatahub-io/ai-gateway-operator' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Pushes and the PR use the App token: events from GITHUB_TOKEN would not trigger CI on the PR.
+    permissions:
+      contents: read
+
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.ODH_RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.ODH_RELEASE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ai-gateway-operator
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Update manifest SHAs
+        env:
+          SUMMARY_FILE: ${{ runner.temp }}/manifest-shas.md
+        run: make update-manifest-shas
+
+      - name: Write PR body
+        env:
+          SUMMARY_FILE: ${{ runner.temp }}/manifest-shas.md
+          BODY_FILE: ${{ runner.temp }}/pr-body.md
+        run: |
+          {
+            echo "Moves the vendored sub-component manifests to the HEAD of the branch each component's ODH image is built from (\`make update-manifest-shas\`)."
+            echo
+            if [[ -s "${SUMMARY_FILE}" ]]; then
+              cat "${SUMMARY_FILE}"
+            else
+              echo "No pin moved: the committed manifests had drifted from their pins."
+            fi
+            echo
+            echo "New rules in a vendored role must also be in this operator's kubebuilder RBAC markers, or e2e fails on RBAC escalation."
+            echo
+            echo "This branch is rebuilt on every run, so commits pushed to it are lost. Land fixes in a separate PR."
+          } > "${BODY_FILE}"
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          sign-commits: true
+          add-paths: |
+            hack/scripts/get-manifests.sh
+            config/manifests
+          commit-message: "chore: update vendored manifest SHAs"
+          title: "chore: update vendored manifest SHAs"
+          body-path: ${{ runner.temp }}/pr-body.md
+          branch: sync/update-manifest-shas
+          delete-branch: true

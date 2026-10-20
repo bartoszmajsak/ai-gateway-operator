@@ -25,7 +25,7 @@ This operator vendors manifests from sub-components into `config/manifests/`. Th
 
 When a sub-component's manifests change, update the vendored copy:
 
-1. Edit `hack/scripts/get-manifests.sh` and update the commit SHA for the component.
+1. Edit `hack/scripts/get-manifests.sh` and update the commit SHA for the component. The ODH pin is `<branch>@<sha>`; keep the SHA on that branch.
 2. Run `make get-manifests` to fetch the manifests at the pinned commit.
 3. Commit both `hack/scripts/get-manifests.sh` and `config/manifests/` changes together.
 

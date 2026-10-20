@@ -39,6 +39,10 @@ this repo enforces and how to work with it.
   `hack/scripts/get-manifests.sh` into `config/manifests/<sub-component>/`.
   Commit the result whenever you bump a pinned SHA — see
   [docs/architecture.md](docs/architecture.md#22-ai-gateway-operator-fetches-sub-component-manifests).
+  `make update-manifest-shas` first moves every pin to the HEAD of its tracked
+  branch (the `<branch>@` in the ODH pin, which must be the branch the
+  component's ODH image is built from); `update-manifest-shas.yml` runs it daily
+  and opens the PR.
 - `make manifests` — regenerate `config/rbac/role.yaml` from kubebuilder RBAC
   markers in `aigateway_controller.go`. Run this whenever you add permissions
   needed by a managed sub-component's workload.
@@ -60,6 +64,7 @@ this repo enforces and how to work with it.
 | `ci.yml` / `test` | push + PR | `make test`, then provisions Kind + `make get-manifests` + `make test-integration` |
 | `ci.yml` / `e2e` | push + PR (after `test`) | Provisions Kind, builds/pushes image (`container-build` includes `get-manifests` via `container-prep`), `make test-e2e` |
 | `ci-image.yml` | push to `main` and `v*` tags | Container image build |
+| `update-manifest-shas.yml` | daily + manual | `make update-manifest-shas`, then opens a PR with the moved pins and manifests |
 | `tls-lint.yml`, `semgrep-tls.yml` | PR to `main`, `master`, `dev`, `odh`, `incubating`, `stable`, or `stable-2.x` | TLS-configuration static analysis |
 
 **Run locally before pushing:** `make lint`, `make test`, and — if you touched
